@@ -11,7 +11,7 @@ from app.demo_context import principal, Principal
 from app.aws import client
 from app.config import settings
 from app.db import connection, audit
-from app.rag import chat
+from app.graph import chat
 from app.guardrails import check_input, classify_input
 from app.memory import history, save_turn, list_messages
 from worker.ingest import process_s3_key
@@ -88,7 +88,7 @@ class CompleteUpload(BaseModel):
 def complete_upload(body:CompleteUpload,p:Principal=Depends(principal)):
     with connection() as conn:
         row=conn.execute("""SELECT s3_key,status FROM documents WHERE id=%s AND tenant_id=%s""",
-                         (body.document_id,p.tenant)).fetchone()
+                        (body.document_id,p.tenant)).fetchone()
     if not row: raise HTTPException(404,'Document not found')
     if row['status']=='ready': return {'status':'ready'}
     if row['status']=='processing': raise HTTPException(409,'Already processing')

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Atlas Enterprise RAG</title>
+  <link rel="stylesheet" href="/static/css/styles.css">
+  <script src="/static/js/app.js" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="logo">ATLAS <span>AI</span><small>ENTERPRISE RAG</small></div>
+      <div class="eyebrow">WORKSPACE</div>
+      <button class="nav active" id="chatTab" type="button">Chat</button>
+      <button class="nav" id="docsTab" type="button">Documents</button>
+      <button class="nav" id="approvalTab" type="button">Approvals</button>
+      <button class="nav" id="adminTab" type="button">Admin</button>
+      <div class="sidebottom">{{ mode }}<br>Region: {{ region }}</div>
+    </aside>
+    <main>
+      <header>
+        <h1 id="heading">Ask your organization's knowledge</h1>
+        <span class="pill">{{ mode }}</span>
+      </header>
+
+      <section class="panel" id="chatView">
+        <div class="hero">
+          <div class="spark" aria-hidden="true">&#10022;</div>
+          <h2>Ask Atlas</h2>
+          <p>Ask a question about your documents.</p>
+        </div>
+        <div id="messages" aria-live="polite"></div>
+        <button id="newChat" type="button">New conversation</button>
+        <form class="composer" id="chatForm">
+          <textarea id="question" aria-label="Your question" placeholder="Ask a question" required minlength="3" maxlength="2000"></textarea>
+          <button type="submit">Ask</button>
+        </form>
+        <p class="hint">Answers are based on available documents. Verify important information.</p>
+      </section>
+
+      <section class="panel hidden" id="docsView">
+        <h2>Document management</h2>
+        <p>Upload a PDF, DOCX, TXT, or Markdown file.</p>
+        <form id="uploadForm">
+          <input id="file" type="file" accept=".pdf,.docx,.txt,.md" aria-label="Choose a document" required>
+          <button type="submit">Upload</button>
+        </form>
+        <div id="docs"></div>
+      </section>
+
+      <section class="panel hidden" id="approvalView">
+        <div class="section-header">
+          <h2>Approval requests</h2>
+          <button id="refreshApprovals" type="button">Refresh</button>
+        </div>
+        <p id="approvalSummary"></p>
+        <div id="approvalList"></div>
+      </section>
+
+      <section class="panel hidden" id="adminView">
+        <h2>Operational overview</h2>
+        <h3>Document and feedback metrics</h3>
+        <pre id="metrics"></pre>
+        <h3>Guardrails</h3>
+        <pre id="guardrailMetrics"></pre>
+      </section>
+    </main>
+  </div>
+  <div id="toast" role="status"></div>
+</body>
+</html>

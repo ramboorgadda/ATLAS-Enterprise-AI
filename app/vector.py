@@ -19,7 +19,7 @@ def index():
     pc = Pinecone(api_key=s.pinecone_api_key)
     name = s.pinecone_index_name
     try:
-        pc.describe_index(name)
+        info = pc.describe_index(name)
     except Exception as exc:
         if getattr(exc, 'status', None) != 404:
             raise

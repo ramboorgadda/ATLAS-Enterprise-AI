@@ -39,7 +39,7 @@ def process_s3_key(key):
         if doc['status'] not in ('pending','failed'): return
         conn.execute("UPDATE documents SET status='processing' WHERE id=%s",(doc['id'],))
     try:
-        obj = client('s3').get_object(Bucket=s.bucket_name, Key=key)
+        obj = client('s3').get_object(Bucket=s.s3_bucket, Key=key)
         if obj['ContentLength'] > s.max_upload_bytes: raise ValueError("File too large")
         blob = obj['Body'].read(s.max_upload_bytes+1)
         if len(blob) > s.max_upload_bytes: raise ValueError("File too large")
@@ -56,7 +56,7 @@ def process_s3_key(key):
                 'title':doc['title'],'page':page,'text':part,
                 'owner_sub':doc['owner_sub'],'allowed_groups':doc['allowed_groups']}})
         for i in range(0,len(vectors),50):
-            upsert(vectors[i:i+50])
+            upsert(doc['tenant_id'], vectors[i:i+50])
         with connection() as conn:
             conn.execute("UPDATE documents SET status='ready' WHERE id=%s",(doc['id'],))
     except Exception as e:
