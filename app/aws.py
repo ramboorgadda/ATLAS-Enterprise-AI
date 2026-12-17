@@ -20,7 +20,7 @@ def embed(text):
     results =client('bedrock-runtime').invoke_model(modelId=settings().bedrock_embed_model,
         body=body
     )
-    return json.loads(results['Body'].read())['embedding']
+    return json.loads(results['body'].read())['embedding']
 
 @trace("answer")
 def answer(question, evidence,history=None):

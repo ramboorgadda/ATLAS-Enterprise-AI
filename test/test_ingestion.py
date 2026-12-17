@@ -4,11 +4,19 @@ from contextlib import contextmanager
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
-from app import vector
+from app import aws, vector
 from worker import ingest
 
 
 class IngestionTests(unittest.TestCase):
+    def test_embedding_reads_bedrock_response_body(self):
+        bedrock = MagicMock()
+        bedrock.invoke_model.return_value = {'body': io.BytesIO(b'{"embedding": [0.1, 0.2]}')}
+        config = SimpleNamespace(embed_dim=2, bedrock_embed_model='model')
+        with patch.object(aws, 'settings', return_value=config), \
+             patch.object(aws, 'client', return_value=bedrock):
+            self.assertEqual(aws.embed('test'), [0.1, 0.2])
+
     def test_ingestion_uses_configured_bucket_and_tenant_namespace(self):
         doc = {
             'id': 'doc-1', 'status': 'pending', 'current_version': 1,
