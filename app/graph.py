@@ -23,7 +23,7 @@ def retrieve(s):
     prior_questions = [h['content'] for h in s.get('history', []) if h['role'] == 'user']
     query = (prior_questions[-1]+'\nFollow-up: '+s['question']) if prior_questions else s['question']
     hits = search(p.tenant,embed(query),p.groups,p.subject)
-    hits = [h for h in hits if h['score'] > settings.min_relevance]
+    hits = [h for h in hits if h['score'] > settings().min_relevance]
     sources=[{'index':i+1,'document_id':h['metadata'].get('document_id',''),'title':h['metadata'].get('title',''), 'page':h['metadata'].get('page',1),'excerpt':h['metadata'].get('text','')[:320]} for i,h in enumerate(hits)]
     return {'passages':hits,'sources':sources}
 
