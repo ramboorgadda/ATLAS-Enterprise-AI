@@ -167,7 +167,6 @@ jobs:
           PINECONE_INDEX_NAME: ${{ secrets.PINECONE_INDEX_NAME }}
           PINECONE_CLOUD: ${{ secrets.PINECONE_CLOUD }}
           PINECONE_REGION: ${{ secrets.PINECONE_REGION }}
-          PINECONE_READY_TIMEOUT: ${{ secrets.PINECONE_READY_TIMEOUT }}
 
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
 
@@ -194,7 +193,6 @@ jobs:
             PINECONE_INDEX_NAME
             PINECONE_CLOUD
             PINECONE_REGION
-            PINECONE_READY_TIMEOUT
             DATABASE_URL
             RIUS_API_KEY
             RIUS_SERVICE_NAME
@@ -264,6 +262,11 @@ jobs:
         run: |
           set -euo pipefail
 
+          PINECONE_TIMEOUT_ENV=()
+          if [ -n "$PINECONE_READY_TIMEOUT" ]; then
+            PINECONE_TIMEOUT_ENV=(-e PINECONE_READY_TIMEOUT)
+          fi
+
           docker run -d \
             --name atlas-enterprise-ai \
             --restart unless-stopped \
@@ -279,7 +282,7 @@ jobs:
             -e PINECONE_INDEX_NAME \
             -e PINECONE_CLOUD \
             -e PINECONE_REGION \
-            -e PINECONE_READY_TIMEOUT \
+            "${PINECONE_TIMEOUT_ENV[@]}" \
             -e DATABASE_URL \
             -e RIUS_API_KEY \
             -e RIUS_SERVICE_NAME \
