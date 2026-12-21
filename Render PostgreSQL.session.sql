@@ -1,2 +1,2 @@
-select * from audit_events;
+select * from approvals;
 
