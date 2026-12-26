@@ -4,6 +4,10 @@ CREATE TABLE IF NOT EXISTS documents (
  status text NOT NULL CHECK(status IN ('pending','processing','ready','failed','retired')),
  current_version integer NOT NULL DEFAULT 1, created_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE documents ADD COLUMN IF NOT EXISTS content_sha256 text;
+CREATE UNIQUE INDEX IF NOT EXISTS documents_content_dedup_idx
+ ON documents (tenant_id, owner_sub, allowed_groups, content_sha256)
+ WHERE content_sha256 IS NOT NULL AND status IN ('processing', 'ready');
 CREATE INDEX IF NOT EXISTS documents_acl_idx ON documents(tenant_id,status);
 CREATE TABLE IF NOT EXISTS feedback (
  id bigserial PRIMARY KEY, tenant_id text NOT NULL, actor text NOT NULL,

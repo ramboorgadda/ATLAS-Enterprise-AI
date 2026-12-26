@@ -14,7 +14,7 @@ from app.db import connection, audit
 from app.graph import chat
 from app.guardrails import check_input, classify_input
 from app.memory import history, save_turn, list_messages
-from worker.ingest import process_s3_key
+from worker.ingest import DuplicateDocumentError, process_s3_key
 
 initialize()
 
@@ -94,6 +94,8 @@ def complete_upload(body:CompleteUpload,p:Principal=Depends(principal)):
     if row['status']=='processing': raise HTTPException(409,'Already processing')
     try:
         process_s3_key(row['s3_key'])
+    except DuplicateDocumentError as exc:
+        raise HTTPException(409,str(exc)) from exc
     except Exception as exc:
         raise HTTPException(502,'Ingestion failed. Check server logs and document status.') from exc
     return {'status':'ready'}

@@ -1,8 +1,10 @@
 import io
+import hashlib
 import logging
 from pathlib import Path
 from docx import Document
 from pypdf import PdfReader
+from psycopg.errors import UniqueViolation
 from app.aws import client,embed
 from app.vector import upsert
 from app.config import settings
@@ -13,6 +15,9 @@ initialize()
 
 logging.basicConfig(level=logging.INFO,format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
+
+class DuplicateDocumentError(Exception):
+    pass
 
 def parse(blob:bytes, suffix:str):
     if suffix == ".pdf":
@@ -37,7 +42,7 @@ def process_s3_key(key):
         doc=conn.execute('SELECT * FROM documents WHERE s3_key=%s FOR UPDATE',(key,)).fetchone()
         if not doc or doc['status']=='ready': return
         if doc['status'] not in ('pending','failed'): return
-        conn.execute("UPDATE documents SET status='processing' WHERE id=%s",(doc['id'],))
+        conn.execute("UPDATE documents SET status='processing',content_sha256=NULL WHERE id=%s",(doc['id'],))
     try:
         obj = client('s3').get_object(Bucket=s.s3_bucket, Key=key)
         if obj['ContentLength'] > s.max_upload_bytes: raise ValueError("File too large")
@@ -49,6 +54,14 @@ def process_s3_key(key):
         parts = [(page, part) for page,text in pages for part in chunks(text)]
         if not parts:
             raise ValueError("No valid content found")
+        try:
+            with connection() as conn:
+                conn.execute("UPDATE documents SET content_sha256=%s WHERE id=%s",
+                             (hashlib.sha256(blob).hexdigest(), doc['id']))
+        except UniqueViolation as exc:
+            if exc.diag.constraint_name != 'documents_content_dedup_idx':
+                raise
+            raise DuplicateDocumentError("This document has already been uploaded.") from exc
         vectors = []
         for i,(page,part) in enumerate(parts):
            vectors.append({'id':f'{doc["id"]}:{doc["current_version"]}:{i}',

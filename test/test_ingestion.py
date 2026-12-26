@@ -1,10 +1,14 @@
 import io
+import hashlib
 import unittest
 from contextlib import contextmanager
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
-from app import aws, vector
+from fastapi import HTTPException
+from psycopg.errors import UniqueViolation
+
+from app import aws, main, vector
 from worker import ingest
 
 
@@ -43,7 +47,67 @@ class IngestionTests(unittest.TestCase):
         s3.get_object.assert_called_once_with(Bucket='documents', Key='example.txt')
         self.assertEqual(upsert.call_args.args[0], 'tenant-1')
         self.assertEqual(upsert.call_args.args[1][0]['metadata']['text'], 'text')
+        self.assertIn(
+            (hashlib.sha256(b'text').hexdigest(), 'doc-1'),
+            [call.args[1] for call in conn.execute.call_args_list if 'SET content_sha256=%s' in call.args[0]],
+        )
         self.assertTrue(any("status='ready'" in call.args[0] for call in conn.execute.call_args_list))
+
+    def test_duplicate_upload_is_failed_before_embedding(self):
+        class DuplicateViolation(UniqueViolation):
+            @property
+            def diag(self):
+                return SimpleNamespace(constraint_name='documents_content_dedup_idx')
+
+        doc = {
+            'id': 'doc-2', 'status': 'pending', 'current_version': 1,
+            'tenant_id': 'tenant-1', 'title': 'Duplicate', 'owner_sub': 'user',
+            'allowed_groups': ['workspace'],
+        }
+        conn = MagicMock()
+        conn.execute.return_value.fetchone.return_value = doc
+
+        def execute(query, *args):
+            if 'SET content_sha256=%s' in query:
+                raise DuplicateViolation()
+            return MagicMock(fetchone=MagicMock(return_value=doc))
+
+        conn.execute.side_effect = execute
+
+        @contextmanager
+        def connection():
+            yield conn
+
+        s3 = MagicMock()
+        s3.get_object.return_value = {'ContentLength': 4, 'Body': io.BytesIO(b'text')}
+        config = SimpleNamespace(s3_bucket='documents', max_upload_bytes=100)
+        with patch.object(ingest, 'settings', return_value=config), \
+             patch.object(ingest, 'connection', connection), \
+             patch.object(ingest, 'client', return_value=s3), \
+             patch.object(ingest, 'embed') as embed, \
+             patch.object(ingest, 'upsert') as upsert:
+            with self.assertRaises(ingest.DuplicateDocumentError):
+                ingest.process_s3_key('example.txt')
+
+        embed.assert_not_called()
+        upsert.assert_not_called()
+        self.assertTrue(any("status='failed'" in call.args[0] for call in conn.execute.call_args_list))
+
+    def test_complete_upload_reports_duplicate_as_conflict(self):
+        conn = MagicMock()
+        conn.execute.return_value.fetchone.return_value = {'s3_key': 'example.txt', 'status': 'pending'}
+
+        @contextmanager
+        def connection():
+            yield conn
+
+        principal = SimpleNamespace(tenant='tenant-1')
+        upload = main.CompleteUpload(document_id='00000000-0000-0000-0000-000000000001')
+        with patch.object(main, 'connection', connection), \
+             patch.object(main, 'process_s3_key', side_effect=ingest.DuplicateDocumentError('Duplicate')):
+            with self.assertRaises(HTTPException) as error:
+                main.complete_upload(upload, principal)
+        self.assertEqual(error.exception.status_code, 409)
 
     def test_existing_index_is_checked_and_opened(self):
         config = SimpleNamespace(

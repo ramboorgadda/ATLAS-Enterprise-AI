@@ -82,6 +82,8 @@ flowchart TD
 
 > **Ingestion note:** In the reference implementation, upload completion can perform ingestion synchronously. For larger documents and production traffic, move ingestion to a durable asynchronous worker or job service.
 
+Upload completion rejects byte-identical files already processing or ready for the same tenant, owner, and access-group list (HTTP 409), before creating embeddings. Failed uploads can be retried. Retrieval also filters repeated passage text as a safeguard. Rerun `python scripts/init_db.py` after upgrading to add the fingerprint column and index. Existing documents are not fingerprinted automatically, so upload-time duplicate detection applies to documents ingested after this upgrade; retrieval filtering still applies to older vectors.
+
 ### AWS CI/CD deployment architecture
 
 ```mermaid
